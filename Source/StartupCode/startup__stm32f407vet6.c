@@ -7,6 +7,7 @@
 #include "DMA_header.h"
 #include "UART.h"
 #include "I2C.h"
+#include "SPI.h"
 #include "Timer.h"
 #include "queue.h"
 
@@ -73,8 +74,8 @@ void I2C1_EV_Handler(void);
 void I2C1_ER_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void I2C2_EV_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void I2C2_ER_Handler(void);
-__attribute__((weak, alias("Default_Handler")))void SPI1_Handler(void);
-__attribute__((weak, alias("Default_Handler")))void SPI2_Handler(void);
+void SPI1_Handler(void);
+void SPI2_Handler(void);
 void USART1_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void USART2_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void USART3_Handler(void);
@@ -89,7 +90,7 @@ void DMA1_Stream7_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void FSMC_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void SDIO_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void TIM5_Handler(void);
-__attribute__((weak, alias("Default_Handler")))void SPI3_Handler(void);
+void SPI3_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void UART4_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void UART5_Handler(void);
 __attribute__((weak, alias("Default_Handler")))void TIM6_DAC_Handler(void);
@@ -313,6 +314,9 @@ void USART1_Handler(void)
     // Check IDLE flag
     if (READ_REG(USART_reg[USART1]->SR, 1UL, 4U))
     {
+        // Disable Receiver
+		CLEAR_BIT(USART_reg[USART1]->CR1, 2U);
+
         UART_recv_buf[USART1].isEmpty = false;
         UART_recv_buf[USART1].rear = (uint8_t)(sizeof(UART_recv_buf[USART1].buf) - DMA_reg[DMA2]->S[2].NDTR - 1);
 
@@ -342,6 +346,8 @@ void USART1_Handler(void)
         SET_BIT(EXTI_reg->PR, 10);
         //Enable EXTI
         SET_BIT(EXTI_reg->IMR, 10U);
+        // Enable Receiver
+		SET_BIT(USART_reg[USART1]->CR1, 2U);
     }
 
     // Check Overrun error, Noise ,Framing error and Parity error
@@ -481,6 +487,57 @@ void I2C1_ER_Handler(void)
     }
 }
 
+void SPI1_Handler(void)
+{
+    if (READ_REG(SPI[SPI1]->SR, 1UL, 1U))
+    {
+        // Check if BUSY
+        if ((!READ_REG(SPI[SPI1]->SR, 1UL, 0U)) && (!READ_REG(SPI[SPI1]->SR, 1UL, 7U)))
+        {
+            // Disable DMA
+			CLEAR_BIT(SPI[SPI1]->CR2, 0U); // RXDMAEN bit
+			CLEAR_BIT(SPI[SPI1]->CR2, 1U); // TXDMAEN bit
+            // Disable SPI
+            CLEAR_BIT(SPI[SPI1]->CR1, 6U); // SPE bit
+            // Disable TXEIE
+            CLEAR_BIT(SPI[SPI1]->CR2, 7U);
+        }
+    }
+
+    // CRCERR: CRC error flag
+    if (READ_REG(SPI[SPI1]->SR, 1UL, 4U))
+    {
+        CLEAR_BIT(SPI[SPI1]->SR, 4U);
+    }
+
+    // MODF: Mode fault
+    if (READ_REG(SPI[SPI1]->SR, 1UL, 5U))
+    {
+        // Disable SPI
+        CLEAR_BIT(SPI[SPI1]->CR1, 6U); // SPE bit
+        // Reset Init flag
+        SPI_init_state[SPI1] = NOT_INITTED;
+    }
+
+    // OVR: Overrun flag
+    if (READ_REG(SPI[SPI1]->SR, 1UL, 6U))
+    {
+        uint32_t temp_u32 = SPI[SPI1]->DR;
+        temp_u32 = SPI[SPI1]->SR;
+        (void)temp_u32;
+    }
+}
+
+void SPI2_Handler(void)
+{
+    
+}
+
+void SPI3_Handler(void)
+{
+    
+}
+
 void DMA1_Stream0_Handler(void)
 {
     if (READ_REG(DMA_reg[DMA1]->ISR[0], 1UL, (interruptFlag_0or4 + TCIFx)))
@@ -508,6 +565,8 @@ void DMA1_Stream0_Handler(void)
     {
         SET_BIT(DMA_reg[DMA1]->IFCR[0], (interruptFlag_0or4 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA1_Stream1_Handler(void)
@@ -527,6 +586,8 @@ void DMA1_Stream1_Handler(void)
     {
         SET_BIT(DMA_reg[DMA1]->IFCR[0], (interruptFlag_1or5 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA1_Stream2_Handler(void)
@@ -566,6 +627,8 @@ void DMA1_Stream2_Handler(void)
     {
         SET_BIT(DMA_reg[DMA1]->IFCR[0], (interruptFlag_2or6 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA1_Stream3_Handler(void)
@@ -595,6 +658,8 @@ void DMA1_Stream3_Handler(void)
     {
         SET_BIT(DMA_reg[DMA1]->IFCR[0], (interruptFlag_3or7 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA1_Stream4_Handler(void)
@@ -620,6 +685,8 @@ void DMA1_Stream4_Handler(void)
     {
         SET_BIT(DMA_reg[DMA1]->IFCR[1], (interruptFlag_0or4 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA1_Stream5_Handler(void)
@@ -649,6 +716,8 @@ void DMA1_Stream5_Handler(void)
     {
         SET_BIT(DMA_reg[DMA1]->IFCR[1], (interruptFlag_1or5 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA1_Stream6_Handler(void)
@@ -674,6 +743,8 @@ void DMA1_Stream6_Handler(void)
     {
         SET_BIT(DMA_reg[DMA1]->IFCR[1], (interruptFlag_2or6 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA1_Stream7_Handler(void)
@@ -705,6 +776,8 @@ void DMA1_Stream7_Handler(void)
     {
         SET_BIT(DMA_reg[DMA1]->IFCR[1], (interruptFlag_3or7 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA2_Stream0_Handler(void)
@@ -724,6 +797,8 @@ void DMA2_Stream0_Handler(void)
     {
         SET_BIT(DMA_reg[DMA2]->IFCR[0], (interruptFlag_0or4 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA2_Stream1_Handler(void)
@@ -743,6 +818,8 @@ void DMA2_Stream1_Handler(void)
     {
         SET_BIT(DMA_reg[DMA2]->IFCR[0], (interruptFlag_1or5 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA2_Stream2_Handler(void)
@@ -770,12 +847,23 @@ void DMA2_Stream2_Handler(void)
     {
         SET_BIT(DMA_reg[DMA2]->IFCR[0], (interruptFlag_2or6 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA2_Stream3_Handler(void)
 {
     if (READ_REG(DMA_reg[DMA2]->ISR[0], 1UL, (interruptFlag_3or7 + TCIFx)))
     {
+        if (
+            (INITTED == SPI_init_state[SPI1])
+            && (master == SPI_mode_en[SPI1])
+        )
+        {
+            // Enable TXEIE
+            SET_BIT(SPI[SPI1]->CR2, 7U);
+        }
+
         // Clear TCIFx
         SET_BIT(DMA_reg[DMA2]->IFCR[0], (interruptFlag_3or7 + TCIFx));
     }
@@ -789,6 +877,8 @@ void DMA2_Stream3_Handler(void)
     {
         SET_BIT(DMA_reg[DMA2]->IFCR[0], (interruptFlag_3or7 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA2_Stream4_Handler(void)
@@ -808,6 +898,8 @@ void DMA2_Stream4_Handler(void)
     {
         SET_BIT(DMA_reg[DMA2]->IFCR[1], (interruptFlag_0or4 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA2_Stream5_Handler(void)
@@ -827,6 +919,8 @@ void DMA2_Stream5_Handler(void)
     {
         SET_BIT(DMA_reg[DMA2]->IFCR[1], (interruptFlag_1or5 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA2_Stream6_Handler(void)
@@ -846,6 +940,8 @@ void DMA2_Stream6_Handler(void)
     {
         SET_BIT(DMA_reg[DMA2]->IFCR[1], (interruptFlag_2or6 + TEIFx));
     }
+
+    __DSB();
 }
 
 void DMA2_Stream7_Handler(void)
@@ -872,6 +968,8 @@ void DMA2_Stream7_Handler(void)
     {
         SET_BIT(DMA_reg[DMA2]->IFCR[1], (interruptFlag_3or7 + TEIFx));
     }
+
+    __DSB();
 }
 
 void TIM2_Handler(void)

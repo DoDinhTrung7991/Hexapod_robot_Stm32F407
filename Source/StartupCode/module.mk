@@ -11,4 +11,5 @@ STARTUP_CODE_INC = 	\
 	-I$(TIMER_PATH) \
 	-I$(QUEUE_PATH) \
 	-I$(UART_PATH) \
-	-I$(I2C_PATH)
+	-I$(I2C_PATH) \
+	-I$(SPI_PATH)

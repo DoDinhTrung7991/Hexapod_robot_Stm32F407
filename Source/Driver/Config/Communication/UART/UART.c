@@ -251,7 +251,7 @@ bool UART_init(UARTx_t UARTx, uint32_t baudrate_u32)
 			{
 				.data_length = sizeof(UART_recv_buf[UARTx].buf),
 				.peri_addr = &USART_reg[UARTx]->DR,
-				.mem_addr = (volatile uint32_t *)UART_recv_buf[UARTx].buf
+				.mem0_addr = (volatile uint32_t *)UART_recv_buf[UARTx].buf
 			};
 			
 			// Setting for DMA
@@ -407,7 +407,7 @@ bool UART_transmit(UARTx_t UARTx, const uint8_t *buf, uint8_t data_length)
 			(buffer_t){
 				.data_length = data_length,
 				.peri_addr = &USART_reg[UARTx]->DR,
-				.mem_addr = (volatile uint32_t *)buf
+				.mem0_addr = (volatile uint32_t *)buf
 			}
 		);
 		

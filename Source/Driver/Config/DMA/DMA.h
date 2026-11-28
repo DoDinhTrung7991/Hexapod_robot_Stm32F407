@@ -117,7 +117,8 @@ typedef struct
 {
     uint32_t data_length;
     volatile uint32_t *peri_addr;
-    volatile uint32_t *mem_addr;
+    volatile uint32_t *mem0_addr;
+    volatile uint32_t *mem1_addr;
 } buffer_t;
 
 typedef struct

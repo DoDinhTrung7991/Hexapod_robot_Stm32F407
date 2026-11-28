@@ -1,24 +1,18 @@
-#include "I2C.h"
 #include "GPIO.h"
+#include "SPI.h"
 
 int main(void)
 {
-    static bool once = 0;
-    uint8_t I2C_send_arr[1] = {0x75};
+    const uint8_t buf[5] = {48, 49, 50, 51, 52};
 
-    I2C_init(I2C1);
-    I2C_master_send(I2C1, 104, I2C_send_arr, 1);
     GPIO_setup(GPIOEEN, 3, IN, AF0, PP, PU);
+    SPI_init(SPI1, master, mode1, APBx_freq_div_16);
 
     while (1)
     {
         if (0 == GPIO_IN_getVal(GPIOEEN, 3))
         {
-            if (0 == once)
-            {
-                I2C_master_recv(I2C1, 104, 7);
-                once = 1;
-            }
+            SPI_master_send_recv(SPI1, buf, 5UL);
         }
         else
         {

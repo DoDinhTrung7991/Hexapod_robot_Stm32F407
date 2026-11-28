@@ -199,18 +199,24 @@ bool I2C_init(I2Cx_t I2Cx_en)
 				return NOT_OK;
 			}
 
+        	// Setup GPIO for I2C
+        	GPIO_setup(GPIO_SCL_st[I2Cx_en].GPIOx_en, GPIO_SCL_st[I2Cx_en].pos_u8, AF, AF4, OD, NoP);	// SCL
+	    	GPIO_setup(GPIO_SDA_st[I2Cx_en].GPIOx_en, GPIO_SDA_st[I2Cx_en].pos_u8, AF, AF4, OD, NoP);	// SDA
+
 			is_Init_done_once[I2Cx_en] = true;
 		}
-
-        // Setup GPIO for I2C
-        GPIO_setup(GPIO_SCL_st[I2Cx_en].GPIOx_en, GPIO_SCL_st[I2Cx_en].pos_u8, AF, AF4, OD, NoP);	// SCL
-	    GPIO_setup(GPIO_SDA_st[I2Cx_en].GPIOx_en, GPIO_SDA_st[I2Cx_en].pos_u8, AF, AF4, OD, NoP);	// SDA
 
 		// Check Bus busy
 		if (READ_REG(I2C_reg[I2Cx_en]->SR2, 1UL, 1U))
 		{
-			I2C_bus_clean(I2Cx_en);
-			return NOT_OK;
+			if (NOT_OK == I2C_bus_clean(I2Cx_en))
+			{
+				return NOT_OK;
+			}
+			else
+			{
+				// do nothing
+			}
 		}
 
 		uint32_t I2C_freq_u32 = APB1_freq / 1000000;
@@ -287,7 +293,7 @@ bool I2C_master_send(I2Cx_t I2Cx_en, uint8_t addr_u8, const uint8_t *buf, uint32
 	{
 		.data_length = length_u32,
 		.peri_addr = &I2C_reg[I2Cx_en]->DR,
-		.mem_addr = (volatile uint32_t *)buf
+		.mem0_addr = (volatile uint32_t *)buf
 	};
 
 	I2C_state_tx[I2Cx_en] = I2C_STATE_BUSY;
@@ -359,7 +365,7 @@ bool I2C_master_recv(I2Cx_t I2Cx_en, uint8_t addr_u8, uint32_t length_u32)
 	{
 		.data_length = length_u32,
 		.peri_addr = &I2C_reg[I2Cx_en]->DR,
-		.mem_addr = (volatile uint32_t *)I2C_recv_buf[I2Cx_en]
+		.mem0_addr = (volatile uint32_t *)I2C_recv_buf[I2Cx_en]
 	};
 
 	if (2 <= length_u32)
@@ -376,7 +382,7 @@ bool I2C_master_recv(I2Cx_t I2Cx_en, uint8_t addr_u8, uint32_t length_u32)
 	isUpdated_I2C[I2Cx_en] = false;
 	I2C_state_rx[I2Cx_en] = I2C_STATE_BUSY;
 
-	// Reset buffer BEFORE starting DMA to avoid race conditions
+	// Clear buffer BEFORE starting DMA to avoid race conditions
 	for (unsigned int i = 0; i < sizeof(I2C_recv_buf[I2Cx_en]); i++)
     {
         I2C_recv_buf[I2Cx_en][i] = 0;
@@ -405,9 +411,6 @@ static bool I2C_bus_clean(I2Cx_t I2Cx_en)
 	else
 	{
 		uint32_t timeStart_u32 = SysTick_cnt_u32;
-
-		I2C_state_tx[I2Cx_en] = I2C_STATE_READY;
-		I2C_state_rx[I2Cx_en] = I2C_STATE_READY;
 
 		// Wait for Bus ready (BUSY)
 		while (READ_REG(I2C_reg[I2Cx_en]->SR2, 1UL, 1U))
@@ -457,8 +460,11 @@ static bool I2C_bus_clean(I2Cx_t I2Cx_en)
 				// Peripheral enable
         		SET_BIT(I2C_reg[I2Cx_en]->CR1, 0U);
 
-				if (READ_REG(I2C_reg[I2Cx_en]->SR2, 1UL, 1U))
+				if (!READ_REG(I2C_reg[I2Cx_en]->SR2, 1UL, 1U))
 				{
+					I2C_state_tx[I2Cx_en] = I2C_STATE_READY;
+					I2C_state_rx[I2Cx_en] = I2C_STATE_READY;
+
 					return OK;
 				}
 			}

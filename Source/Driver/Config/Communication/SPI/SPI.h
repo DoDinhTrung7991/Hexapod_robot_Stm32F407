@@ -30,16 +30,20 @@ typedef enum
 
 typedef enum
 {
-    _4MHZ,
-    _2MHZ,
-    _1MHZ,
-    _500kHz,
-    _250kHz,
-    _125kHz,
-    _62500Hz,
-    _31250Hz
+    APBx_freq_div_2,
+    APBx_freq_div_4,
+    APBx_freq_div_8,
+    APBx_freq_div_16,
+    APBx_freq_div_32,
+    APBx_freq_div_64,
+    APBx_freq_div_128,
+    APBx_freq_div_256
 } SPI_baudrate_t;
 
+extern volatile bool SPI_init_state[3];
+extern volatile SPI_mode_t SPI_mode_en[3];
+
 bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampling_mode_en, SPI_baudrate_t baudrate_t);
+bool SPI_master_send_recv(SPIx_t SPIx_en, const uint8_t *str, uint32_t length_u32);
 
 #endif

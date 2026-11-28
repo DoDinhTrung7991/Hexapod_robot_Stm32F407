@@ -48,7 +48,11 @@ bool DMA_direct_init(DMA_direct_param_t DMA_direct_param_st)
 {
     uint32_t timeStart_u32;
 
-	if ((7 < DMA_direct_param_st.Stream_info_st.channel) || (Stream_7 < DMA_direct_param_st.Stream_info_st.stream))
+	if (
+		(7 < DMA_direct_param_st.Stream_info_st.channel)
+		|| (Stream_7 < DMA_direct_param_st.Stream_info_st.stream)
+		|| (DMA2 < DMA_direct_param_st.Stream_info_st.DMAx)
+	)
 	{
 		return NOT_OK;
 	}
@@ -189,7 +193,11 @@ bool DMA_FIFO_init(DMA_FIFO_param_t DMA_FIFO_param_st)
 {
     uint32_t timeStart_u32;
 
-	if ((7 < DMA_FIFO_param_st.Stream_info_st.channel) || (Stream_7 < DMA_FIFO_param_st.Stream_info_st.stream))
+	if (
+		(7 < DMA_FIFO_param_st.Stream_info_st.channel)
+		|| (Stream_7 < DMA_FIFO_param_st.Stream_info_st.stream)
+		|| (DMA2 < DMA_FIFO_param_st.Stream_info_st.DMAx)
+	)
 	{
 		return NOT_OK;
 	}
@@ -343,7 +351,8 @@ void DMA_transfer(stream_channel_t Stream_info_st, buffer_t buffer_info_st)
 	Enable_DMA_interruptLine(Stream_info_st);
 	DMA_reg[Stream_info_st.DMAx]->S[Stream_info_st.stream].NDTR = (uint32_t)buffer_info_st.data_length;
 	DMA_reg[Stream_info_st.DMAx]->S[Stream_info_st.stream].PAR = (uint32_t)buffer_info_st.peri_addr;
-	DMA_reg[Stream_info_st.DMAx]->S[Stream_info_st.stream].MAR[0] = (uint32_t)buffer_info_st.mem_addr;
+	DMA_reg[Stream_info_st.DMAx]->S[Stream_info_st.stream].MAR[0] = (uint32_t)buffer_info_st.mem0_addr;
+	DMA_reg[Stream_info_st.DMAx]->S[Stream_info_st.stream].MAR[1] = (uint32_t)buffer_info_st.mem1_addr;
 
 	// Ép xả Write Buffer và giữ đúng trật tự bộ nhớ
 	__DMB();
