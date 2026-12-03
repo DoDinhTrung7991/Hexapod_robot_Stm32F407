@@ -99,76 +99,6 @@ static const stream_channel_t UART_Stream_info_tx_st[6] =
 	}
 };
 
-static const stream_channel_t UART_Stream_info_rx_st[6] =
-{
-	// USART1
-	{
-		.DMAx = DMA2,
-		.stream = Stream_2,	// Stream_5
-		.channel = 4
-	},
-	// USART2
-	{
-		.DMAx = DMA1,
-		.stream = Stream_5,
-		.channel = 4
-	},
-	// USART3
-	{
-		.DMAx = DMA1,
-		.stream = Stream_1,
-		.channel = 4
-	},
-	// UART4
-	{
-		.DMAx = DMA1,
-		.stream = Stream_2,
-		.channel = 4
-	},
-	//UART5
-	{
-		.DMAx = DMA1,
-		.stream = Stream_0,
-		.channel = 4
-	},
-	// USART6
-	{
-		.DMAx = DMA2,
-		.stream = Stream_2, // Stream_1
-		.channel = 5
-	}
-};
-
-static const GPIO_UART_t GPIO_UART_tx_st[6] =
-{
-	{GPIOAEN, 9U, AF7},		// {GPIOBEN, 6U, AF7},
-    {GPIOAEN, 2U, AF7},		// {GPIODEN, 5U, AF7},
-    {GPIOBEN, 10U, AF7},	// {GPIOCEN, 10U, AF7},
-	{GPIOAEN, 0U, AF8},		// {GPIOCEN, 10U, AF7},
-    {GPIOCEN, 12U, AF8},
-    {GPIOCEN, 6U, AF8}
-};
-
-static const GPIO_UART_t GPIO_UART_rx_st[6] =
-{
-	{GPIOAEN, 10U, AF7},	// {GPIOBEN, 7U, AF7},
-    {GPIOAEN, 3U, AF7},		// {GPIODEN, 6U, AF7},
-    {GPIOBEN, 11U, AF7},	// {GPIOCEN, 11U, AF7},
-	{GPIOAEN, 1U, AF8},		// {GPIOCEN, 11U, AF7},
-    {GPIODEN, 2U, AF8},
-    {GPIOCEN, 7U, AF8}
-};
-
-static RCC_APBxENR_enable_t RCC_APBxENR_UART_arr[6] =
-{
-	{&RCC_reg->APB2ENR, 4U},
-	{&RCC_reg->APB1ENR, 17U},
-	{&RCC_reg->APB1ENR, 18U},
-	{&RCC_reg->APB1ENR, 19U},
-	{&RCC_reg->APB1ENR, 20U},
-	{&RCC_reg->APB2ENR, 5U}
-};
-
 static const peripheral_Selection_t UARTx_Interrupt_line[6] =
 {
 	USART1_Interrupt,
@@ -184,6 +114,163 @@ bool UART_init(UARTx_t UARTx, uint32_t baudrate_u32)
 	UART_init_state[UARTx] = NOT_INITTED;
 	static bool is_Init_done_once[6] = {false, false, false, false, false, false};
 
+	static const stream_channel_t UART_Stream_info_rx_st[6] =
+	{
+		// USART1
+		{
+			.DMAx = DMA2,
+			.stream = Stream_2,	// Stream_5
+			.channel = 4
+		},
+		// USART2
+		{
+			.DMAx = DMA1,
+			.stream = Stream_5,
+			.channel = 4
+		},
+		// USART3
+		{
+			.DMAx = DMA1,
+			.stream = Stream_1,
+			.channel = 4
+		},
+		// UART4
+		{
+			.DMAx = DMA1,
+			.stream = Stream_2,
+			.channel = 4
+		},
+		//UART5
+		{
+			.DMAx = DMA1,
+			.stream = Stream_0,
+			.channel = 4
+		},
+		// USART6
+		{
+			.DMAx = DMA2,
+			.stream = Stream_2, // Stream_1
+			.channel = 5
+		}
+	};
+
+	static RCC_APBxENR_enable_t RCC_APBxENR_UART_arr[6] =
+	{
+		{&RCC_reg->APB2ENR, 4U},
+		{&RCC_reg->APB1ENR, 17U},
+		{&RCC_reg->APB1ENR, 18U},
+		{&RCC_reg->APB1ENR, 19U},
+		{&RCC_reg->APB1ENR, 20U},
+		{&RCC_reg->APB2ENR, 5U}
+	};
+
+	static const GPIO_UART_t GPIO_UART_tx_st[6] =
+	{
+		{GPIOAEN, 9U, AF7},		// {GPIOBEN, 6U, AF7},
+	    {GPIOAEN, 2U, AF7},		// {GPIODEN, 5U, AF7},
+	    {GPIOBEN, 10U, AF7},	// {GPIOCEN, 10U, AF7},
+		{GPIOAEN, 0U, AF8},		// {GPIOCEN, 10U, AF7},
+	    {GPIOCEN, 12U, AF8},
+	    {GPIOCEN, 6U, AF8}
+	};
+	
+	static const GPIO_UART_t GPIO_UART_rx_st[6] =
+	{
+		{GPIOAEN, 10U, AF7},	// {GPIOBEN, 7U, AF7},
+	    {GPIOAEN, 3U, AF7},		// {GPIODEN, 6U, AF7},
+	    {GPIOBEN, 11U, AF7},	// {GPIOCEN, 11U, AF7},
+		{GPIOAEN, 1U, AF8},		// {GPIOCEN, 11U, AF7},
+	    {GPIODEN, 2U, AF8},
+	    {GPIOCEN, 7U, AF8}
+	};
+
+	if (false == is_Init_done_once[UARTx])
+	{
+		DMA_direct_param_t DMA_direct_param_tx_st = (DMA_direct_param_t)
+		{
+			{
+				.DMAx = UART_Stream_info_tx_st[UARTx].DMAx,
+				.stream = UART_Stream_info_tx_st[UARTx].stream,
+				.channel = UART_Stream_info_tx_st[UARTx].channel
+			},
+			{
+				.double_buffer_en = disable,
+				.circular_mode_en = disable,
+				.peri_data_size = byte,
+				.mem_data_size = byte,
+				.peri_mode = fixed,
+				.mem_mode = not_fixed
+			},
+			{
+				.dir = mem_to_peri,
+				.flow_controller = DMA
+			},
+			{
+				.stream_priority = low,
+				.interrupt_en_u8 = (TCIE | DMEIE)
+			}
+		};
+	
+		DMA_direct_param_t DMA_direct_param_rx_st = (DMA_direct_param_t)
+		{
+			{
+				.DMAx = UART_Stream_info_rx_st[UARTx].DMAx,
+				.stream = UART_Stream_info_rx_st[UARTx].stream,
+				.channel = UART_Stream_info_rx_st[UARTx].channel
+			},
+			{
+				.double_buffer_en = disable,
+				.circular_mode_en = enable,
+				.peri_data_size = byte,
+				.mem_data_size = byte,
+				.peri_mode = fixed,
+				.mem_mode = not_fixed
+			},
+			{
+				.dir = peri_to_mem,
+				.flow_controller = DMA
+			},
+			{
+				.stream_priority = medium,
+				.interrupt_en_u8 = (TCIE | DMEIE)
+			}
+		};
+	
+		// init queue
+		queue_init((queue_t*)&UART_recv_buf[UARTx]);
+
+		buffer_t buffer_info_rx_st = (buffer_t)
+		{
+			.data_length = sizeof(UART_recv_buf[UARTx].buf),
+			.peri_addr = &USART_reg[UARTx]->DR,
+			.mem0_addr = (volatile uint32_t *)UART_recv_buf[UARTx].buf
+		};
+		
+		// Setting for DMA
+		if ((NOT_OK == DMA_direct_init(DMA_direct_param_tx_st)) || (NOT_OK == DMA_direct_init(DMA_direct_param_rx_st)))
+		{
+			return NOT_OK;
+		}
+	
+		DMA_transfer(DMA_direct_param_rx_st.Stream_info_st, buffer_info_rx_st);
+
+		// Setup EXTI to detect Start bit of UART Rx
+		Ex_Interrupt(
+			GPIO_UART_rx_st[UARTx].GPIOx_en,
+			GPIO_UART_rx_st[UARTx].pos_u8,
+			Falling_Edge
+		);
+
+		// Enable clock for USART peripheral
+		SET_BIT(*RCC_APBxENR_UART_arr[UARTx].reg_u32_ptr, RCC_APBxENR_UART_arr[UARTx].pos);
+		// Enable Interrupt line
+		NVIC_ISER_setVal(UARTx_Interrupt_line[UARTx]);
+		// Enable DMA receiver
+		SET_BIT(USART_reg[UARTx]->CR3, 6U);
+	
+		is_Init_done_once[UARTx] = true;
+	}
+
 	if ((UART_STATE_READY == UART_state_tx[UARTx]) && (UART_STATE_READY == UART_state_rx[UARTx]))
 	{
 		uint32_t over8_u32;
@@ -192,96 +279,9 @@ bool UART_init(UARTx_t UARTx, uint32_t baudrate_u32)
 		uint32_t DIV_Fraction_u32;
 		uint32_t fck_u32 = 0;
 
-		if (false == is_Init_done_once[UARTx])
-		{
-			DMA_direct_param_t DMA_direct_param_tx_st = (DMA_direct_param_t)
-			{
-				{
-					.DMAx = UART_Stream_info_tx_st[UARTx].DMAx,
-					.stream = UART_Stream_info_tx_st[UARTx].stream,
-					.channel = UART_Stream_info_tx_st[UARTx].channel
-				},
-				{
-					.double_buffer_en = disable,
-					.circular_mode_en = disable,
-					.peri_data_size = byte,
-					.mem_data_size = byte,
-					.peri_mode = fixed,
-					.mem_mode = not_fixed
-				},
-				{
-					.dir = mem_to_peri,
-					.flow_controller = DMA
-				},
-				{
-					.stream_priority = low,
-					.interrupt_en_u8 = (TCIE | DMEIE)
-				}
-			};
-		
-			DMA_direct_param_t DMA_direct_param_rx_st = (DMA_direct_param_t)
-			{
-				{
-					.DMAx = UART_Stream_info_rx_st[UARTx].DMAx,
-					.stream = UART_Stream_info_rx_st[UARTx].stream,
-					.channel = UART_Stream_info_rx_st[UARTx].channel
-				},
-				{
-					.double_buffer_en = disable,
-					.circular_mode_en = enable,
-					.peri_data_size = byte,
-					.mem_data_size = byte,
-					.peri_mode = fixed,
-					.mem_mode = not_fixed
-				},
-				{
-					.dir = peri_to_mem,
-					.flow_controller = DMA
-				},
-				{
-					.stream_priority = medium,
-					.interrupt_en_u8 = (TCIE | DMEIE)
-				}
-			};
-		
-			// init queue
-			queue_init((queue_t*)&UART_recv_buf[UARTx]);
-
-			buffer_t buffer_info_rx_st = (buffer_t)
-			{
-				.data_length = sizeof(UART_recv_buf[UARTx].buf),
-				.peri_addr = &USART_reg[UARTx]->DR,
-				.mem0_addr = (volatile uint32_t *)UART_recv_buf[UARTx].buf
-			};
-			
-			// Setting for DMA
-			if ((NOT_OK == DMA_direct_init(DMA_direct_param_tx_st)) || (NOT_OK == DMA_direct_init(DMA_direct_param_rx_st)))
-			{
-				return NOT_OK;
-			}
-		
-			DMA_transfer(DMA_direct_param_rx_st.Stream_info_st, buffer_info_rx_st);
-
-			// Setup GPIO for USART ports
-			GPIO_setup(GPIO_UART_tx_st[UARTx].GPIOx_en, GPIO_UART_tx_st[UARTx].pos_u8, AF, GPIO_UART_tx_st[UARTx].AFx_en, PP, PU);	// TX
-			GPIO_setup(GPIO_UART_rx_st[UARTx].GPIOx_en, GPIO_UART_rx_st[UARTx].pos_u8, AF, GPIO_UART_rx_st[UARTx].AFx_en, PP, PU);	// RX
-
-			// Setup EXTI to detect Start bit of UART Rx
-			Ex_Interrupt(
-				GPIO_UART_rx_st[UARTx].GPIOx_en,
-				GPIO_UART_rx_st[UARTx].pos_u8,
-				Falling_Edge
-			);
-
-			// Enable clock for USART peripheral
-			SET_BIT(*RCC_APBxENR_UART_arr[UARTx].reg_u32_ptr, RCC_APBxENR_UART_arr[UARTx].pos);
-			// Enable Interrupt line
-			NVIC_ISER_setVal(UARTx_Interrupt_line[UARTx]);
-			// Enable DMA receiver
-			SET_BIT(USART_reg[UARTx]->CR3, 6U);
-		
-			is_Init_done_once[UARTx] = true;
-		}
+		// Setup GPIO for USART ports
+		GPIO_setup(GPIO_UART_tx_st[UARTx].GPIOx_en, GPIO_UART_tx_st[UARTx].pos_u8, AF, GPIO_UART_tx_st[UARTx].AFx_en, PP, PU);	// TX
+		GPIO_setup(GPIO_UART_rx_st[UARTx].GPIOx_en, GPIO_UART_rx_st[UARTx].pos_u8, AF, GPIO_UART_rx_st[UARTx].AFx_en, PP, PU);	// RX
 		
 		// Disable USART
 		CLEAR_BIT(USART_reg[UARTx]->CR1, 13U);
@@ -393,7 +393,7 @@ bool UART_transmit(UARTx_t UARTx, const uint8_t *buf, uint8_t data_length)
 		(NOT_INITTED == UART_init_state[UARTx])
 		|| (UART_STATE_BUSY == UART_state_tx[UARTx])
 		|| (NULL == buf)
-		|| (0 == data_length) 
+		|| (0 == data_length)
 		|| ((USART1 > UARTx) || (USART6 < UARTx))
 	)
 	{

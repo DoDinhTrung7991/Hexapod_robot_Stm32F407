@@ -365,6 +365,5 @@ static void Enable_DMA_interruptLine(stream_channel_t Stream_info_st)
 {
 	uint8_t pos_u8 = Stream_info_st.stream / 4;
 	uint8_t clearPos_u8 = Stream_info_st.stream % 4;
-
-	WRITE_REG(DMA_reg[Stream_info_st.DMAx]->IFCR[pos_u8], INTERRUPT_CLEARMASK, clearFlag_shiftBit_arr[clearPos_u8], INTERRUPT_CLEARMASK);
+	DMA_reg[Stream_info_st.DMAx]->IFCR[pos_u8] = ((uint32_t)INTERRUPT_CLEARMASK << clearFlag_shiftBit_arr[clearPos_u8]);
 }

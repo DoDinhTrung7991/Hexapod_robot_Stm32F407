@@ -494,13 +494,10 @@ void SPI1_Handler(void)
         // Check if BUSY
         if ((!READ_REG(SPI[SPI1]->SR, 1UL, 0U)) && (!READ_REG(SPI[SPI1]->SR, 1UL, 7U)))
         {
-            // Disable DMA
-			CLEAR_BIT(SPI[SPI1]->CR2, 0U); // RXDMAEN bit
-			CLEAR_BIT(SPI[SPI1]->CR2, 1U); // TXDMAEN bit
-            // Disable SPI
-            CLEAR_BIT(SPI[SPI1]->CR1, 6U); // SPE bit
             // Disable TXEIE
             CLEAR_BIT(SPI[SPI1]->CR2, 7U);
+            // Disable SPI
+            CLEAR_BIT(SPI[SPI1]->CR1, 6U); // SPE bit
         }
     }
 
@@ -530,12 +527,78 @@ void SPI1_Handler(void)
 
 void SPI2_Handler(void)
 {
-    
+    if (READ_REG(SPI[SPI2]->SR, 1UL, 1U))
+    {
+        // Check if BUSY
+        if ((!READ_REG(SPI[SPI2]->SR, 1UL, 0U)) && (!READ_REG(SPI[SPI2]->SR, 1UL, 7U)))
+        {
+            // Disable TXEIE
+            CLEAR_BIT(SPI[SPI2]->CR2, 7U);
+            // Disable SPI
+            CLEAR_BIT(SPI[SPI2]->CR1, 6U); // SPE bit
+        }
+    }
+
+    // CRCERR: CRC error flag
+    if (READ_REG(SPI[SPI2]->SR, 1UL, 4U))
+    {
+        CLEAR_BIT(SPI[SPI2]->SR, 4U);
+    }
+
+    // MODF: Mode fault
+    if (READ_REG(SPI[SPI2]->SR, 1UL, 5U))
+    {
+        // Disable SPI
+        CLEAR_BIT(SPI[SPI2]->CR1, 6U); // SPE bit
+        // Reset Init flag
+        SPI_init_state[SPI2] = NOT_INITTED;
+    }
+
+    // OVR: Overrun flag
+    if (READ_REG(SPI[SPI2]->SR, 1UL, 6U))
+    {
+        uint32_t temp_u32 = SPI[SPI2]->DR;
+        temp_u32 = SPI[SPI2]->SR;
+        (void)temp_u32;
+    }
 }
 
 void SPI3_Handler(void)
 {
-    
+    if (READ_REG(SPI[SPI3]->SR, 1UL, 1U))
+    {
+        // Check if BUSY
+        if ((!READ_REG(SPI[SPI3]->SR, 1UL, 0U)) && (!READ_REG(SPI[SPI3]->SR, 1UL, 7U)))
+        {
+            // Disable TXEIE
+            CLEAR_BIT(SPI[SPI3]->CR2, 7U);
+            // Disable SPI
+            CLEAR_BIT(SPI[SPI3]->CR1, 6U); // SPE bit
+        }
+    }
+
+    // CRCERR: CRC error flag
+    if (READ_REG(SPI[SPI3]->SR, 1UL, 4U))
+    {
+        CLEAR_BIT(SPI[SPI3]->SR, 4U);
+    }
+
+    // MODF: Mode fault
+    if (READ_REG(SPI[SPI3]->SR, 1UL, 5U))
+    {
+        // Disable SPI
+        CLEAR_BIT(SPI[SPI3]->CR1, 6U); // SPE bit
+        // Reset Init flag
+        SPI_init_state[SPI3] = NOT_INITTED;
+    }
+
+    // OVR: Overrun flag
+    if (READ_REG(SPI[SPI3]->SR, 1UL, 6U))
+    {
+        uint32_t temp_u32 = SPI[SPI3]->DR;
+        temp_u32 = SPI[SPI3]->SR;
+        (void)temp_u32;
+    }
 }
 
 void DMA1_Stream0_Handler(void)
@@ -616,6 +679,14 @@ void DMA1_Stream2_Handler(void)
             I2C_state_rx[I2C3] = I2C_STATE_READY;
             isUpdated_I2C[I2C3] = true;
         }
+
+        if (
+            (INITTED == SPI_init_state[SPI3])
+            || (0 == SPI_recv_queue_arr[SPI3].overrun)
+        )
+        {
+            SPI_recv_queue_arr[SPI3].overrun = 1;
+        }
     }
 
     if (READ_REG(DMA_reg[DMA1]->ISR[0], 1UL, (interruptFlag_2or6 + DMEIFx)))
@@ -647,6 +718,14 @@ void DMA1_Stream3_Handler(void)
             I2C_state_rx[I2C2] = I2C_STATE_READY;
             isUpdated_I2C[I2C2] = true;
         }
+
+        if (
+            (INITTED == SPI_init_state[SPI2])
+            || (0 == SPI_recv_queue_arr[SPI2].overrun)
+        )
+        {
+            SPI_recv_queue_arr[SPI2].overrun = 1;
+        }
     }
 
     if (READ_REG(DMA_reg[DMA1]->ISR[0], 1UL, (interruptFlag_3or7 + DMEIFx)))
@@ -673,6 +752,15 @@ void DMA1_Stream4_Handler(void)
         {
             // DMA requests disable
             CLEAR_BIT(I2C_reg[I2C3]->CR2, 11U);
+        }
+
+        if (
+            (INITTED == SPI_init_state[SPI2])
+            && (master == SPI_mode_en[SPI2])
+        )
+        {
+            // Enable TXEIE
+            SET_BIT(SPI[SPI2]->CR2, 7U);
         }
     }
 
@@ -765,6 +853,15 @@ void DMA1_Stream7_Handler(void)
             // DMA requests disable
             CLEAR_BIT(I2C_reg[I2C2]->CR2, 11U);
         }
+
+        if (
+            (INITTED == SPI_init_state[SPI3])
+            && (master == SPI_mode_en[SPI3])
+        )
+        {
+            // Enable TXEIE
+            SET_BIT(SPI[SPI3]->CR2, 7U);
+        }
     }
 
     if (READ_REG(DMA_reg[DMA1]->ISR[1], 1UL, (interruptFlag_3or7 + DMEIFx)))
@@ -786,6 +883,14 @@ void DMA2_Stream0_Handler(void)
     {
         // Clear TCIFx
         SET_BIT(DMA_reg[DMA2]->IFCR[0], (interruptFlag_0or4 + TCIFx));
+
+        if (
+            (INITTED == SPI_init_state[SPI1])
+            || (0 == SPI_recv_queue_arr[SPI1].overrun)
+        )
+        {
+            SPI_recv_queue_arr[SPI1].overrun = 1;
+        }
     }
 
     if (READ_REG(DMA_reg[DMA2]->ISR[0], 1UL, (interruptFlag_0or4 + DMEIFx)))
@@ -855,6 +960,9 @@ void DMA2_Stream3_Handler(void)
 {
     if (READ_REG(DMA_reg[DMA2]->ISR[0], 1UL, (interruptFlag_3or7 + TCIFx)))
     {
+        // Clear TCIFx
+        SET_BIT(DMA_reg[DMA2]->IFCR[0], (interruptFlag_3or7 + TCIFx));
+
         if (
             (INITTED == SPI_init_state[SPI1])
             && (master == SPI_mode_en[SPI1])
@@ -863,9 +971,6 @@ void DMA2_Stream3_Handler(void)
             // Enable TXEIE
             SET_BIT(SPI[SPI1]->CR2, 7U);
         }
-
-        // Clear TCIFx
-        SET_BIT(DMA_reg[DMA2]->IFCR[0], (interruptFlag_3or7 + TCIFx));
     }
 
     if (READ_REG(DMA_reg[DMA2]->ISR[0], 1UL, (interruptFlag_3or7 + DMEIFx)))

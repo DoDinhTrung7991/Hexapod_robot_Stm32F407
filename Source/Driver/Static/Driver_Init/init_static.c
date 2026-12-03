@@ -20,7 +20,7 @@ static bool initTick(priConf_t priConf_st);
 static uint32_t getPriorityVal(priGroup_t priGroupField, uint8_t groupPriority, uint8_t subPriority);
 static bool oscSetup(oscillatorConf_t oscillatorConf_st);
 static bool clockSetup(clockConf_t clockConf_st);
-static uint8_t flashLatency_Setup(unsigned int SysClock_Freq_param);
+static uint8_t flashLatency_Setup(unsigned int AHB_frequency);
 
 bool initConfig(priConf_t priConf_st, oscillatorConf_t oscillatorConf_st, clockConf_t clockConf_st)
 {
@@ -181,6 +181,7 @@ static bool oscSetup(oscillatorConf_t oscillatorConf_st)
 	// Set flash latency to a safe value before increasing clock speed.
 	// The final value will be set after clock configuration.
 	WRITE_REG(FLASH_reg->ACR, 0x7UL, 0U, (uint32_t)seven);
+	WRITE_REG(FLASH_reg->ACR, 7UL, 8U, 7UL); // Enable PRFTEN, ICEN, DCEN
 
 	switch (oscillatorConf_st.Oscillator)
 	{
@@ -302,34 +303,12 @@ static bool oscSetup(oscillatorConf_t oscillatorConf_st)
 			// do nothing
 		}
 
-		if ((uint8_t)0x1F < oscillatorConf_st.PLL.PLLM)
-		{
-			return NOT_OK;
-		}
-		else
-		{
-			// do nothing
-		}
-
-		if ((uint16_t)0x1FF < oscillatorConf_st.PLL.PLLN)
-		{
-			return NOT_OK;
-		}
-		else
-		{
-			// do nothing
-		}
-		
-		if ((uint8_t)0x3 < oscillatorConf_st.PLL.PLLP)
-		{
-			return NOT_OK;
-		}
-		else
-		{
-			// do nothing
-		}
-		
-		if ((uint8_t)0xF < oscillatorConf_st.PLL.PLLQ)
+		if (
+			((uint8_t)0x1F < oscillatorConf_st.PLL.PLLM)
+			|| ((uint8_t)0xF < oscillatorConf_st.PLL.PLLQ)
+			|| ((uint8_t)0x3 < oscillatorConf_st.PLL.PLLP)
+			|| ((uint16_t)0x1FF < oscillatorConf_st.PLL.PLLN)
+		)
 		{
 			return NOT_OK;
 		}
@@ -341,12 +320,12 @@ static bool oscSetup(oscillatorConf_t oscillatorConf_st)
 		if (HSI == oscillatorConf_st.Oscillator)
 		{
 			CLEAR_BIT(RCC_reg->PLLCFGR, 22U); // choose HSI as clock source for PLL
-			tmp_SysClock_Freq = ((unsigned int)HSI_VALUE / oscillatorConf_st.PLL.PLLM) * oscillatorConf_st.PLL.PLLN / oscillatorConf_st.PLL.PLLP;
+			tmp_SysClock_Freq = ((unsigned int)HSI_VALUE / oscillatorConf_st.PLL.PLLM) * oscillatorConf_st.PLL.PLLN / ((oscillatorConf_st.PLL.PLLP + 1) * 2);
 		}
 		else if (HSE == oscillatorConf_st.Oscillator)
 		{
 			SET_BIT(RCC_reg->PLLCFGR, 22U); // choose HSE as clock source for PLL
-			tmp_SysClock_Freq = ((unsigned int)HSE_VALUE / oscillatorConf_st.PLL.PLLM) * oscillatorConf_st.PLL.PLLN / oscillatorConf_st.PLL.PLLP;
+			tmp_SysClock_Freq = ((unsigned int)HSE_VALUE / oscillatorConf_st.PLL.PLLM) * oscillatorConf_st.PLL.PLLN / ((oscillatorConf_st.PLL.PLLP + 1) * 2);
 		}
 		else
 		{
@@ -474,7 +453,7 @@ static bool clockSetup(clockConf_t clockConf_st)
 			break;
 	}
 
-	if (144000000UL <= APB1_freq)
+	if (30000000UL <= AHB_freq)
 	{
 		SET_BIT(PWR_reg->CR, 14U);
 	}
@@ -484,36 +463,35 @@ static bool clockSetup(clockConf_t clockConf_st)
 	}
 
 	WRITE_REG(FLASH_reg->ACR, 7UL, 0U, (uint32_t)flashLatency_Setup((unsigned int)AHB_freq));
-	WRITE_REG(FLASH_reg->ACR, 7UL, 8U, 7UL); // Enable PRFTEN, ICEN, DCEN
 	
 	return OK;
 }
 
-static uint8_t flashLatency_Setup(unsigned int SysClock_Freq_param)
+static uint8_t flashLatency_Setup(unsigned int AHB_frequency)
 {
 	unsigned int flashLatency = 0;
 
-	if (SysClock_Freq_param <= 30000000U)
+	if (AHB_frequency <= 30000000U)
 	{
 		flashLatency = zero;
 	}
-	else if (SysClock_Freq_param <= 60000000U)
+	else if (AHB_frequency <= 60000000U)
 	{
 		flashLatency = one;
 	}
-	else if (SysClock_Freq_param <= 90000000U)
+	else if (AHB_frequency <= 90000000U)
 	{
 		flashLatency = two;
 	}
-	else if (SysClock_Freq_param <= 120000000U)
+	else if (AHB_frequency <= 120000000U)
 	{
 		flashLatency = three;
 	}
-	else if (SysClock_Freq_param <= 150000000U)
+	else if (AHB_frequency <= 150000000U)
 	{
 		flashLatency = four;
 	}
-	else if (SysClock_Freq_param <= 168000000U)
+	else if (AHB_frequency <= 168000000U)
 	{
 		flashLatency = five;
 	}

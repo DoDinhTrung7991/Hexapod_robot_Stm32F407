@@ -42,8 +42,10 @@ typedef enum
 
 extern volatile bool SPI_init_state[3];
 extern volatile SPI_mode_t SPI_mode_en[3];
+extern volatile queue_t SPI_recv_queue_arr[3];
 
 bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampling_mode_en, SPI_baudrate_t baudrate_t);
-bool SPI_master_send_recv(SPIx_t SPIx_en, const uint8_t *str, uint32_t length_u32);
+bool SPI_send(SPIx_t SPIx_en, const uint8_t *str, uint32_t length_u32);
+bool SPI_read(SPIx_t SPIx_en, uint8_t *buf, uint32_t length_u32);
 
 #endif

@@ -13,6 +13,13 @@ typedef struct
 	uint8_t pos_u8;
 } GPIOx_posY_t;
 
+I2C_t * const I2C_reg[3] = 
+{
+    (I2C_t *)0x40005400,
+    (I2C_t *)0x40005800,
+    (I2C_t *)0x40005C00
+};
+
 static const GPIOx_posY_t GPIO_SCL_st[3] =
 {
 	{GPIOBEN, 8},
@@ -25,13 +32,6 @@ static const GPIOx_posY_t GPIO_SDA_st[3] =
 	{GPIOBEN, 9},
 	{GPIOBEN, 11},
 	{GPIOCEN, 9}
-};
-
-I2C_t * const I2C_reg[3] = 
-{
-    (I2C_t *)0x40005400,
-    (I2C_t *)0x40005800,
-    (I2C_t *)0x40005C00
 };
 
 __attribute__((section(".ccmram_data")))volatile bool I2C_init_state[3] =
@@ -113,16 +113,6 @@ static const stream_channel_t I2C_Stream_info_rx_st[3] =
 	}
 };
 
-static const unsigned int RCC_APBxENR_I2C_pos_arr[3] = {21U, 22U, 23U};
-
-static const peripheral_Selection_t I2Cx_Interrupt_line[3][2] =
-{
-	{I2C1_EV, I2C1_ER},
-	{I2C2_EV, I2C2_ER},
-	{I2C3_EV, I2C3_ER}
-
-};
-
 volatile uint8_t I2C_length[3];
 volatile uint8_t I2C_addr[3];
 
@@ -130,8 +120,18 @@ static bool I2C_bus_clean(I2Cx_t I2Cx_en);
 
 bool I2C_init(I2Cx_t I2Cx_en)
 {
-	I2C_init_state[I2Cx_en] = NOT_INITTED;
 	static bool is_Init_done_once[3] = {false, false, false};
+	static const unsigned int RCC_APBxENR_I2C_pos_arr[3] = {21U, 22U, 23U};
+
+	static const peripheral_Selection_t I2Cx_Interrupt_line[3][2] =
+	{
+		{I2C1_EV, I2C1_ER},
+		{I2C2_EV, I2C2_ER},
+		{I2C3_EV, I2C3_ER}
+
+	};
+	
+	I2C_init_state[I2Cx_en] = NOT_INITTED;
 
     if ((I2C_STATE_READY == I2C_state_tx[I2Cx_en]) && (I2C_STATE_READY == I2C_state_rx[I2Cx_en]))
     {
@@ -199,10 +199,6 @@ bool I2C_init(I2Cx_t I2Cx_en)
 				return NOT_OK;
 			}
 
-        	// Setup GPIO for I2C
-        	GPIO_setup(GPIO_SCL_st[I2Cx_en].GPIOx_en, GPIO_SCL_st[I2Cx_en].pos_u8, AF, AF4, OD, NoP);	// SCL
-	    	GPIO_setup(GPIO_SDA_st[I2Cx_en].GPIOx_en, GPIO_SDA_st[I2Cx_en].pos_u8, AF, AF4, OD, NoP);	// SDA
-
 			is_Init_done_once[I2Cx_en] = true;
 		}
 
@@ -220,6 +216,10 @@ bool I2C_init(I2Cx_t I2Cx_en)
 		}
 
 		uint32_t I2C_freq_u32 = APB1_freq / 1000000;
+
+        // Setup GPIO for I2C
+        GPIO_setup(GPIO_SCL_st[I2Cx_en].GPIOx_en, GPIO_SCL_st[I2Cx_en].pos_u8, AF, AF4, OD, NoP);	// SCL
+	    GPIO_setup(GPIO_SDA_st[I2Cx_en].GPIOx_en, GPIO_SDA_st[I2Cx_en].pos_u8, AF, AF4, OD, NoP);	// SDA
 		
         // Setting for I2C
         // Peripheral disable

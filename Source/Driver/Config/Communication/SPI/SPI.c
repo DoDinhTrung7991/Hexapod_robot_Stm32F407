@@ -13,41 +13,6 @@ SPI_t * const SPI[3] =
     (SPI_t *)0x40003C00
 };
 
-static const GPIO_SPI_t GPIO_SPI_MISO_st[3] =
-{
-    {GPIOAEN, 6U}, // {GPIOBEN, 4U}
-    {GPIOCEN, 2U}, // {GPIOBEN, 14U}
-    {GPIOCEN, 11U} // {GPIOBEN, 4U}
-};
-
-static const GPIO_SPI_t GPIO_SPI_MOSI_st[3] =
-{
-    {GPIOAEN, 7U}, // {GPIOBEN, 5U}
-    {GPIOCEN, 3U}, // {GPIOBEN, 15U}
-    {GPIOCEN, 12U} // {GPIOBEN, 5U}
-};
-
-static const GPIO_SPI_t GPIO_SPI_NSS_st[3] =
-{
-    {GPIOAEN, 4U}, // {GPIOAEN, 15U}
-    {GPIOBEN, 12U}, // {GPIOBEN, 9U}
-    {GPIOAEN, 15U} // {GPIOAEN, 4U}
-};
-
-static const GPIO_SPI_t GPIO_SPI_SCK_st[3] =
-{
-    {GPIOAEN, 5U}, // {GPIOBEN, 3U}
-    {GPIOBEN, 10U}, // {GPIOBEN, 13U}
-    {GPIOCEN, 10U} // {GPIOBEN, 3U}
-};
-
-static const AFRx_t SPI_GPIO_AFx[3] =
-{
-    AF5,
-    AF5,
-    AF6
-};
-
 volatile bool SPI_init_state[3] = 
 {
     NOT_INITTED,
@@ -99,16 +64,8 @@ static const stream_channel_t SPI_Stream_info_rx_st[3] =
 	}
 };
 
-static const peripheral_Selection_t SPIx_Interrupt_line[3] =
-{
-	SPI1_Interrupt,
-	SPI2_Interrupt,
-	SPI3_Interrupt
-};
-
 volatile SPI_mode_t SPI_mode_en[3];
-static uint8_t SPI_send_buf[3][ARR_SIZE];
-static uint8_t SPI_recv_buf[3][ARR_SIZE];
+volatile queue_t SPI_recv_queue_arr[3];
 static buffer_t buffer_info_tx_st[3];
 static buffer_t buffer_info_rx_st[3];
 
@@ -122,6 +79,48 @@ static RCC_APBxENR_enable_t RCC_APBxENR_SPI_arr[3] =
 bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampling_mode_en, SPI_baudrate_t baudrate_t)
 {
     static bool is_Init_done_once[3] = {false, false, false};
+
+	static const GPIO_SPI_t GPIO_SPI_MISO_st[3] =
+	{
+	    {GPIOAEN, 6U}, // {GPIOBEN, 4U}
+	    {GPIOCEN, 2U}, // {GPIOBEN, 14U}
+	    {GPIOCEN, 11U} // {GPIOBEN, 4U}
+	};
+
+	static const GPIO_SPI_t GPIO_SPI_MOSI_st[3] =
+	{
+	    {GPIOAEN, 7U}, // {GPIOBEN, 5U}
+	    {GPIOCEN, 3U}, // {GPIOBEN, 15U}
+	    {GPIOCEN, 12U} // {GPIOBEN, 5U}
+	};
+
+	static const GPIO_SPI_t GPIO_SPI_NSS_st[3] =
+	{
+	    {GPIOAEN, 4U}, // {GPIOAEN, 15U}
+	    {GPIOBEN, 12U}, // {GPIOBEN, 9U}
+	    {GPIOAEN, 15U} // {GPIOAEN, 4U}
+	};
+
+	static const GPIO_SPI_t GPIO_SPI_SCK_st[3] =
+	{
+	    {GPIOAEN, 5U}, // {GPIOBEN, 3U}
+	    {GPIOBEN, 10U}, // {GPIOBEN, 13U}
+	    {GPIOCEN, 10U} // {GPIOBEN, 3U}
+	};
+
+	static const AFRx_t SPI_GPIO_AFx[3] =
+	{
+	    AF5,
+	    AF5,
+	    AF6
+	};
+
+	static const peripheral_Selection_t SPIx_Interrupt_line[3] =
+	{
+		SPI1_Interrupt,
+		SPI2_Interrupt,
+		SPI3_Interrupt
+	};
 	
 	DMA_direct_param_t DMA_direct_param_tx_st = (DMA_direct_param_t)
 	{
@@ -132,6 +131,7 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
 		},
 		{
 			.double_buffer_en = disable,
+			.circular_mode_en = disable,
 			.peri_data_size = byte,
 			.mem_data_size = byte,
 			.peri_mode = fixed,
@@ -156,6 +156,7 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
 		},
 		{
 			.double_buffer_en = disable,
+			.circular_mode_en = enable,
 			.peri_data_size = byte,
 			.mem_data_size = byte,
 			.peri_mode = fixed,
@@ -179,17 +180,6 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
     	// Enable clock
 		SET_BIT(*RCC_APBxENR_SPI_arr[SPIx_en].reg_u32_ptr, RCC_APBxENR_SPI_arr[SPIx_en].pos);
 
-        //Setup GPIO
-        GPIO_setup(GPIO_SPI_MISO_st[SPIx_en].GPIOx_en, GPIO_SPI_MISO_st[SPIx_en].pos_u8, AF, SPI_GPIO_AFx[SPIx_en], PP, NoP);
-        GPIO_setup(GPIO_SPI_MOSI_st[SPIx_en].GPIOx_en, GPIO_SPI_MOSI_st[SPIx_en].pos_u8, AF, SPI_GPIO_AFx[SPIx_en], PP, NoP);
-        GPIO_setup(GPIO_SPI_NSS_st[SPIx_en].GPIOx_en, GPIO_SPI_NSS_st[SPIx_en].pos_u8, AF, SPI_GPIO_AFx[SPIx_en], PP, PU);
-        GPIO_setup(GPIO_SPI_SCK_st[SPIx_en].GPIOx_en, GPIO_SPI_SCK_st[SPIx_en].pos_u8, AF, SPI_GPIO_AFx[SPIx_en], PP, NoP);
-
-		while (!READ_REG((*RCC_APBxENR_SPI_arr[SPIx_en].reg_u32_ptr), 1UL, RCC_APBxENR_SPI_arr[SPIx_en].pos))
-		{
-			// do nothing
-		}
-
 		// Enable Interrupt line
     	NVIC_ISER_setVal(SPIx_Interrupt_line[SPIx_en]);
 		// Enable interrupt
@@ -198,7 +188,8 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
 
 		buffer_info_tx_st[SPIx_en].peri_addr = &SPI[SPIx_en]->DR;
 		buffer_info_rx_st[SPIx_en].peri_addr = &SPI[SPIx_en]->DR;
-		buffer_info_rx_st[SPIx_en].mem0_addr = (volatile uint32_t *)SPI_recv_buf[SPIx_en];
+		buffer_info_rx_st[SPIx_en].mem0_addr = (volatile uint32_t *)SPI_recv_queue_arr[SPIx_en].buf;
+		buffer_info_rx_st[SPIx_en].data_length = sizeof(SPI_recv_queue_arr[SPIx_en].buf);
 
 		is_Init_done_once[SPIx_en] = true;
 	}
@@ -215,8 +206,17 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
 		&& (!READ_REG(SPI[SPIx_en]->SR, 1UL, 7U))
 	)
     {
+
         // Disable SPI
         CLEAR_BIT(SPI[SPIx_en]->CR1, 6U); // SPE bit
+		SPI_recv_queue_arr[SPIx_en].front = 0;
+		SPI_recv_queue_arr[SPIx_en].rear = 0;
+		SPI_recv_queue_arr[SPIx_en].overrun = 0;
+        //Setup GPIO
+        GPIO_setup(GPIO_SPI_MISO_st[SPIx_en].GPIOx_en, GPIO_SPI_MISO_st[SPIx_en].pos_u8, AF, SPI_GPIO_AFx[SPIx_en], PP, NoP);
+        GPIO_setup(GPIO_SPI_MOSI_st[SPIx_en].GPIOx_en, GPIO_SPI_MOSI_st[SPIx_en].pos_u8, AF, SPI_GPIO_AFx[SPIx_en], PP, NoP);
+        GPIO_setup(GPIO_SPI_NSS_st[SPIx_en].GPIOx_en, GPIO_SPI_NSS_st[SPIx_en].pos_u8, AF, SPI_GPIO_AFx[SPIx_en], PP, PU);
+        GPIO_setup(GPIO_SPI_SCK_st[SPIx_en].GPIOx_en, GPIO_SPI_SCK_st[SPIx_en].pos_u8, AF, SPI_GPIO_AFx[SPIx_en], PP, NoP);
         // Disable DMA
 		CLEAR_BIT(SPI[SPIx_en]->CR2, 0U); // RXDMAEN bit
 		CLEAR_BIT(SPI[SPIx_en]->CR2, 1U); // TXDMAEN bit
@@ -240,7 +240,6 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
             // Master selection
             SET_BIT(SPI[SPIx_en]->CR1, 2U); // MSTR bit - Master configuration
 			DMA_direct_param_tx_st.data_info_st.circular_mode_en = disable;
-			DMA_direct_param_rx_st.data_info_st.circular_mode_en = disable;
         }
         else
         {
@@ -249,7 +248,6 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
             // Slave selection
             CLEAR_BIT(SPI[SPIx_en]->CR1, 2U); // MSTR bit - Master configuration
 			DMA_direct_param_tx_st.data_info_st.circular_mode_en = enable;
-			DMA_direct_param_rx_st.data_info_st.circular_mode_en = enable;
         }
 
 		// Setting for DMA
@@ -258,20 +256,20 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
 			return NOT_OK;
 		}
 
+		// Clear Rx buffer BEFORE starting DMA to avoid race conditions
+		for (unsigned int i = 0; i < sizeof(SPI_recv_queue_arr[SPIx_en].buf); i++)
+    	{
+    	    SPI_recv_queue_arr[SPIx_en].buf[i] = 0;
+    	}
+
+		// Enable DMA
+		SET_BIT(SPI[SPIx_en]->CR2, 0U); // RXDMAEN bit
+		SET_BIT(SPI[SPIx_en]->CR2, 1U); // TXDMAEN bit
+		// Setup DMA Rx
+		DMA_transfer(SPI_Stream_info_rx_st[SPIx_en], buffer_info_rx_st[SPIx_en]);
+
 		if (slave == mode_en)
         {
-			buffer_info_tx_st[SPIx_en].data_length = sizeof(SPI_send_buf[SPIx_en]);
-			buffer_info_tx_st[SPIx_en].mem0_addr = (volatile uint32_t *)SPI_send_buf[SPIx_en];
-			buffer_info_rx_st[SPIx_en].data_length = sizeof(SPI_recv_buf[SPIx_en]);
-
-			// Enable DMA
-			SET_BIT(SPI[SPIx_en]->CR2, 0U); // RXDMAEN bit
-			SET_BIT(SPI[SPIx_en]->CR2, 1U); // TXDMAEN bit
-			// Setup DMA rx
-			DMA_transfer(SPI_Stream_info_rx_st[SPIx_en], buffer_info_rx_st[SPIx_en]);
-			// Setup DMA tx
-			DMA_transfer(SPI_Stream_info_tx_st[SPIx_en], buffer_info_tx_st[SPIx_en]);
-
 			// Enable SPI
         	SET_BIT(SPI[SPIx_en]->CR1, 6U); // SPE bit
         }
@@ -292,47 +290,139 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
     return OK;
 }
 
-bool SPI_master_send_recv(SPIx_t SPIx_en, const uint8_t *str, uint32_t length_u32)
+bool SPI_send(SPIx_t SPIx_en, const uint8_t *str, uint32_t length_u32)
 {
 	// Check if BUSY
 	if (
 		(
-			// Check Tx buffer empty
-			READ_REG(SPI[SPIx_en]->SR, 1UL, 1U)
-			// Check Rx buffer empty
-			&& (!READ_REG(SPI[SPIx_en]->SR, 1UL, 0U))
+			(
+				(
+					(slave == SPI_mode_en[SPIx_en])
+					   // Check Tx buffer empty
+					|| READ_REG(SPI[SPIx_en]->SR, 1UL, 1U)
+				)
+				// Check Rx buffer empty
+				&& (!READ_REG(SPI[SPIx_en]->SR, 1UL, 0U))
+			)
+			// Check SPI (or I2S) not busy
+			&& (!READ_REG(SPI[SPIx_en]->SR, 1UL, 7U))
+			&& (INITTED == SPI_init_state[SPIx_en])
 		)
-		// Check SPI (or I2S) not busy
-		&& (!READ_REG(SPI[SPIx_en]->SR, 1UL, 7U))
-		&& (INITTED == SPI_init_state[SPIx_en])
-		&& (master == SPI_mode_en[SPIx_en])
+		&& (NULL != str)
+		&& (0 != length_u32)
+		&& ((SPI1 <= SPIx_en) && (SPI3 >= SPIx_en))
 	)
 	{
-        if (ARR_SIZE < length_u32)
-		{
-			length_u32 = ARR_SIZE;
-		}
-
-		// Clear buffer BEFORE starting DMA to avoid race conditions
-		for (unsigned int i = 0; i < sizeof(SPI_recv_buf[SPIx_en]); i++)
-    	{
-    	    SPI_recv_buf[SPIx_en][i] = 0;
-    	}
-
-		buffer_info_tx_st[SPIx_en].data_length = length_u32;
+        buffer_info_tx_st[SPIx_en].data_length = length_u32;
 		buffer_info_tx_st[SPIx_en].mem0_addr = (volatile uint32_t *)str;
-		buffer_info_rx_st[SPIx_en].data_length = length_u32;
 
-		// Enable DMA
-		SET_BIT(SPI[SPIx_en]->CR2, 0U); // RXDMAEN bit
-		SET_BIT(SPI[SPIx_en]->CR2, 1U); // TXDMAEN bit
-		// Setup DMA rx
-		DMA_transfer(SPI_Stream_info_rx_st[SPIx_en], buffer_info_rx_st[SPIx_en]);
 		// Setup DMA tx
 		DMA_transfer(SPI_Stream_info_tx_st[SPIx_en], buffer_info_tx_st[SPIx_en]);
 
-		// Enable SPI
-        SET_BIT(SPI[SPIx_en]->CR1, 6U); // SPE bit
+		if (master == SPI_mode_en[SPIx_en])
+		{
+			// Enable SPI
+        	SET_BIT(SPI[SPIx_en]->CR1, 6U); // SPE bit
+		}
+	}
+	else
+	{
+		return NOT_OK;
+	}
+
+	return OK;
+}
+
+bool SPI_read(SPIx_t SPIx_en, uint8_t *buf, uint32_t length_u32)
+{
+	// Check if BUSY
+	if (
+		(
+			(
+				(
+					(slave == SPI_mode_en[SPIx_en])
+					   // Check Tx buffer empty
+					|| READ_REG(SPI[SPIx_en]->SR, 1UL, 1U)
+				)
+				// Check Rx buffer empty
+				&& (!READ_REG(SPI[SPIx_en]->SR, 1UL, 0U))
+			)
+			// Check SPI (or I2S) not busy
+			&& (!READ_REG(SPI[SPIx_en]->SR, 1UL, 7U))
+			&& (INITTED == SPI_init_state[SPIx_en])
+		)
+		&& (NULL != buf)
+		&& (0 != length_u32)
+		&& ((SPI1 <= SPIx_en) && (SPI3 >= SPIx_en))
+	)
+	{
+		uint32_t temp_length_u32 = 0;
+		uint32_t ndtr_u32 = DMA_reg[SPI_Stream_info_rx_st[SPIx_en].DMAx]->S[SPI_Stream_info_rx_st[SPIx_en].stream].NDTR;
+
+		if (sizeof(SPI_recv_queue_arr[SPIx_en].buf) == ndtr_u32)
+		{
+			// No new data
+			if (0 == SPI_recv_queue_arr[SPIx_en].overrun)
+			{
+				return NOT_OK;
+			}
+			else
+			{
+				SPI_recv_queue_arr[SPIx_en].rear = sizeof(SPI_recv_queue_arr[SPIx_en].buf) - 1;
+			}
+		}
+		else
+		{
+			SPI_recv_queue_arr[SPIx_en].rear = sizeof(SPI_recv_queue_arr[SPIx_en].buf) - ndtr_u32 - 1;
+		}
+		
+		if (
+			(SPI_recv_queue_arr[SPIx_en].front == ((SPI_recv_queue_arr[SPIx_en].rear + 1) % sizeof(SPI_recv_queue_arr[SPIx_en].buf)))
+			&& (0 == SPI_recv_queue_arr[SPIx_en].overrun)
+		)
+		{
+			return NOT_OK;
+		}
+
+		if (SPI_recv_queue_arr[SPIx_en].front <= SPI_recv_queue_arr[SPIx_en].rear)
+		{
+			if (0 == SPI_recv_queue_arr[SPIx_en].overrun)
+			{
+				temp_length_u32 = SPI_recv_queue_arr[SPIx_en].rear - SPI_recv_queue_arr[SPIx_en].front + 1;
+			}
+			else
+			{
+				temp_length_u32 = sizeof(SPI_recv_queue_arr[SPIx_en].buf);
+			}
+		}
+		else
+		{
+			if (0 == SPI_recv_queue_arr[SPIx_en].overrun)
+			{
+				return NOT_OK;
+			}
+			else
+			{
+				temp_length_u32 = sizeof(SPI_recv_queue_arr[SPIx_en].buf) - SPI_recv_queue_arr[SPIx_en].front + SPI_recv_queue_arr[SPIx_en].rear + 1;
+			}
+		}
+
+		if (temp_length_u32 > length_u32)
+		{
+			temp_length_u32 = length_u32;
+		}
+		else
+		{
+			// do nothing
+		}
+
+		for (uint32_t i = 0; i < temp_length_u32; i ++)
+		{
+			buf[temp_length_u32 - 1 - i] = SPI_recv_queue_arr[SPIx_en].buf[(sizeof(SPI_recv_queue_arr[SPIx_en].buf) + SPI_recv_queue_arr[SPIx_en].rear - i) % sizeof(SPI_recv_queue_arr[SPIx_en].buf)];
+		}
+
+		SPI_recv_queue_arr[SPIx_en].front = (SPI_recv_queue_arr[SPIx_en].rear + 1) % sizeof(SPI_recv_queue_arr[SPIx_en].buf);
+		SPI_recv_queue_arr[SPIx_en].overrun = 0;
 	}
 	else
 	{

@@ -33,12 +33,20 @@ typedef enum
 	LSI
 } oscillatorType_t;
 
+typedef enum
+{
+	divide_2,
+	divide_4,
+	divide_6,
+	divide_8
+} PLLP_t;
+
 typedef struct
 {
 	bool PLL_enable;
 	uint8_t PLLM;
 	uint16_t PLLN;
-	uint8_t PLLP;
+	PLLP_t PLLP;
 	uint8_t PLLQ;
 } PLL_t;
 
