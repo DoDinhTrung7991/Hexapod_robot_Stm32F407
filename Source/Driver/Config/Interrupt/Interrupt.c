@@ -1,8 +1,4 @@
 #include "Interrupt.h"
-#include "SYSCFG_header.h"
-#include "NVIC_header.h"
-#include "EXTI_header.h"
-#include "bit_operator.h"
 
 void NVIC_ISER_setVal(peripheral_Selection_t peripheral_Selection_en)
 {

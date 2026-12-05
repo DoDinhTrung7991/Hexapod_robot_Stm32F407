@@ -277,9 +277,16 @@ void EXTI3_Handler(void)
 
 void EXTI4_Handler(void)
 {
-    if (0 == GPIO_IN_getVal(GPIOEEN, 4))
+    if (
+        (INITTED == SPI_init_state[SPI1])
+        && (slave == SPI_mode_en[SPI1])
+    )
     {
-        GPIO_OUT_setVal(GPIOAEN, 6, 1);
+        // Disable SPI
+        CLEAR_BIT(SPI[SPI1]->CR1, 6U); // SPE bit
+
+        // Enable SPI
+        SET_BIT(SPI[SPI1]->CR1, 6U); // SPE bit
     }
 
 	if (READ_REG(EXTI_reg->PR, 1UL, 4U))
@@ -297,6 +304,30 @@ void EXTI15_10_Handler(void)
 
         //Disable EXTI
         CLEAR_BIT(EXTI_reg->IMR, 10U);
+    }
+
+    if (
+        (INITTED == SPI_init_state[SPI2])
+        && (slave == SPI_mode_en[SPI2])
+    )
+    {
+        // Disable SPI
+        CLEAR_BIT(SPI[SPI2]->CR1, 6U); // SPE bit
+
+        // Enable SPI
+        SET_BIT(SPI[SPI2]->CR1, 6U); // SPE bit
+    }
+
+    if (
+        (INITTED == SPI_init_state[SPI3])
+        && (slave == SPI_mode_en[SPI3])
+    )
+    {
+        // Disable SPI
+        CLEAR_BIT(SPI[SPI3]->CR1, 6U); // SPE bit
+
+        // Enable SPI
+        SET_BIT(SPI[SPI3]->CR1, 6U); // SPE bit
     }
     
     for (uint8_t i = 10; i <= 15; i ++)

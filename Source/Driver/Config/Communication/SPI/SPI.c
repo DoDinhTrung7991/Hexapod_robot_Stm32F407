@@ -206,7 +206,6 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
 		&& (!READ_REG(SPI[SPIx_en]->SR, 1UL, 7U))
 	)
     {
-
         // Disable SPI
         CLEAR_BIT(SPI[SPIx_en]->CR1, 6U); // SPE bit
 		SPI_recv_queue_arr[SPIx_en].front = 0;
@@ -270,12 +269,18 @@ bool SPI_init(SPIx_t SPIx_en, SPI_mode_t mode_en, SPI_sampling_mode_t SPI_sampli
 
 		if (slave == mode_en)
         {
+			// Set EXTI to catch when Communication finish
+			Ex_Interrupt(GPIO_SPI_NSS_st[SPIx_en].GPIOx_en, GPIO_SPI_NSS_st[SPIx_en].pos_u8, Rising_Edge);
+
 			// Enable SPI
         	SET_BIT(SPI[SPIx_en]->CR1, 6U); // SPE bit
         }
 		else
 		{
-			// do nothing
+			//Disable EXTI
+			CLEAR_BIT(EXTI_reg->RTSR, GPIO_SPI_NSS_st[SPIx_en].pos_u8);
+            CLEAR_BIT(EXTI_reg->FTSR, GPIO_SPI_NSS_st[SPIx_en].pos_u8);
+        	CLEAR_BIT(EXTI_reg->IMR, GPIO_SPI_NSS_st[SPIx_en].pos_u8);
 		}
 
 		SPI_mode_en[SPIx_en] = mode_en;

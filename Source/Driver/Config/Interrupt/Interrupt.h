@@ -1,6 +1,10 @@
 #ifndef _H_INTERRUPT_
 #define _H_INTERRUPT_
 
+#include "SYSCFG_header.h"
+#include "NVIC_header.h"
+#include "EXTI_header.h"
+#include "bit_operator.h"
 #include "stdUtility.h"
 #include "GPIO.h"
 
