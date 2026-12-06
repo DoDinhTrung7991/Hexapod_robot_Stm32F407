@@ -59,10 +59,9 @@ SECTIONS
         _ebss = .;
     } > SRAM
 
-    _sccm_lma = _sidata + SIZEOF(.data);
-    _ccmram_sidata = _sccm_lma;
+    _ccmram_sidata = _sidata + SIZEOF(.data);
 
-    .ccmram_data : AT(_sccm_lma)
+    .ccmram_data : AT(_ccmram_sidata)
     {
         _ccmram_sdata = .;
         *(.ccmram_data*)
